@@ -1,35 +1,22 @@
 @inject AppDbContext Db
 @{
     var authed = User.Identity?.IsAuthenticated == true;
-
     var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
-
     var action = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
-
     var unread = 0;
-
     var emergency = false;
-
     var role = "";
-
+    var societyName = User.SocietyName();
     if (authed)
-
     {
-
         var uid = User.UserId();
-
-        unread = await Db.Notifications.CountAsync(n => n.UserId == uid && !n.IsRead);
-
-        emergency = await Db.Emergencies.AnyAsync(e => !e.IsResolved);
-
+        var sid = User.SocietyId();
+        unread = await Db.Notifications.CountAsync(n => n.RecipientUserId == uid && !n.IsRead);
+        emergency = await Db.EmergencyAlerts.AnyAsync(e => e.SocietyId == sid && !e.IsResolved);
         role = User.IsInRole(Roles.Admin) ? Roles.Admin : User.IsInRole(Roles.Watchman) ? Roles.Watchman : Roles.Resident;
-
     }
-
     var userName = User.Identity?.Name ?? "";
-
     var isStaff = role == Roles.Admin || role == Roles.Watchman;
-
     string On(string c, string? a = null) => controller == c && (a == null || action == a) ? "active" : "";
 }
 <!DOCTYPE html>
@@ -55,7 +42,6 @@
     <partial name="_Sprite" />
     <div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
     @if (authed)
-
     {
         <div class="shell">
             <div class="scrim" data-close-drawer></div>
@@ -85,23 +71,21 @@
                         <a class="@On("Residents")" title="Resident directory" asp-controller="Residents" asp-action="Index">@Html.Icon("book")<span class="label">Resident directory</span></a>
                     }
                     <a class="@On("Emergency")" title="Emergency" asp-controller="Emergency" asp-action="Index">@Html.Icon("alert")<span class="label">Emergency</span></a>
-                    <a class="@On("Notifications")" title="Notifications" asp-controller="Notifications" asp-action="Index">@Html.Icon("bell")<span class="label">Notifications</span> @if (unread > 0)
-                        {
-                            <span class="badge">@unread</span>
-                        }</a>
+                    <a class="@On("Notifications")" title="Notifications" asp-controller="Notifications" asp-action="Index">@Html.Icon("bell")<span class="label">Notifications</span>@if (unread > 0) { <span class="badge">@unread</span> }</a>
 
                     @if (role == Roles.Admin)
                     {
                         <div class="nav-group"><span>Administration</span></div>
                         <a class="@On("Users")" title="Users and roles" asp-controller="Users" asp-action="Index">@Html.Icon("shield")<span class="label">Users and roles</span></a>
                         <a class="@On("Reports")" title="Reports" asp-controller="Reports" asp-action="Index">@Html.Icon("chart")<span class="label">Reports</span></a>
+                        <a class="@On("Audit")" title="Activity log" asp-controller="Audit" asp-action="Index">@Html.Icon("clock")<span class="label">Activity log</span></a>
                     }
                 </nav>
 
                 <div class="me">
                     <div class="me-row">
                         <span class="me-chip" aria-hidden="true">@Ui.Initials(userName)</span>
-                        <div class="me-text"><strong>@userName</strong><small>@role</small></div>
+                        <div class="me-text"><strong>@userName</strong><small>@role</small><small>@societyName</small></div>
                     </div>
                     <div class="me-actions">
                         <a class="me-btn" title="Change password" asp-controller="Account" asp-action="ChangePassword">@Html.Icon("key")<span class="label">Password</span></a>
@@ -112,29 +96,23 @@
 
             <header class="appbar">
                 <button class="icon-btn menu-btn" type="button" data-open-drawer aria-label="Open menu">@Html.Icon("menu")</button>
-                <div class="appbar-title">@(ViewData["Title"] ?? "Dwaarix")</div>
+                <div class="appbar-title">@(ViewData["Title"] ?? "Dwaarix") <span class="muted small">@societyName</span></div>
                 <partial name="_ThemeToggle" />
-                <a class="icon-btn" asp-controller="Notifications" asp-action="Index" data-tray-toggle aria-haspopup="dialog" aria-expanded="false" aria-controls="notifTray" aria-label="Notifications">@Html.Icon("bell") @if (unread > 0)
-                    {
-                        <span class="dot"></span>
-                    }</a>
+                <a class="icon-btn" asp-controller="Notifications" asp-action="Index" data-tray-toggle aria-haspopup="dialog" aria-expanded="false" aria-controls="notifTray" aria-label="Notifications">@Html.Icon("bell")@if (unread > 0) { <span class="dot"></span> }</a>
                 <span class="me-chip" title="@userName" aria-hidden="true">@Ui.Initials(userName)</span>
             </header>
             <div class="tray" id="notifTray" role="dialog" aria-label="Notifications" data-url="@Url.Action("Tray", "Notifications")" hidden></div>
 
             <main class="main" id="main">
                 @if (emergency)
-
                 {
                     <a class="sos" asp-controller="Emergency" asp-action="Index">@Html.Icon("alert")An emergency alert is active. Tap to see details.</a>
                 }
                 @if (TempData["Success"] is string ok)
-
                 {
                     <div class="toast ok" role="status">@Html.Icon("check")@ok</div>
                 }
                 @if (TempData["Error"] is string err)
-
                 {
                     <div class="toast bad" role="alert">@Html.Icon("alert")@err</div>
                 }
@@ -145,27 +123,19 @@
                 <a class="@On("Home")" asp-controller="Home" asp-action="Index">@Html.Icon("home")<span>Home</span></a>
                 <a class="@(controller == "Visitors" && action != "Create" ? "active" : "")" asp-controller="Visitors" asp-action="Index">@Html.Icon("clock")<span>Visitors</span></a>
                 @if (isStaff)
-
                 {
                     <a class="tab-main @On("Visitors", "Create")" asp-controller="Visitors" asp-action="Create" aria-label="New visitor">@Html.Icon("plus")</a>
                 }
-
                 else
-
                 {
                     <a class="tab-main @On("PreApprovals", "Create")" asp-controller="PreApprovals" asp-action="Create" aria-label="Pre-approve a visitor">@Html.Icon("plus")</a>
                 }
-                <a class="@On("Notifications")" asp-controller="Notifications" asp-action="Index">@Html.Icon("bell")<span>Alerts</span> @if (unread > 0)
-                    {
-                        <i class="dot"></i>
-                    }</a>
+                <a class="@On("Notifications")" asp-controller="Notifications" asp-action="Index">@Html.Icon("bell")<span>Alerts</span>@if (unread > 0) { <i class="dot"></i> }</a>
                 <button type="button" data-open-drawer>@Html.Icon("menu")<span>More</span></button>
             </nav>
         </div>
     }
-
     else
-
     {
         <div class="bare-tools"><partial name="_ThemeToggle" /></div>
         <main class="bare-main">@RenderBody()</main>

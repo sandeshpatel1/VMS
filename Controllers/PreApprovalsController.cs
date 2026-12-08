@@ -1,147 +1,120 @@
-using System.Security.Cryptography;
 using DwaarixVMS.Data;
 using DwaarixVMS.Helpers;
 using DwaarixVMS.Models;
 using DwaarixVMS.Services;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace DwaarixVMS.Controllers;
 
+/// <summary>
+/// A pre-approval is a dwaarix_VisitorRequests row with StatusId 4 (Preapproved), PreapprovedByUserId and ValidUntilUtc.
+/// Check-in and cancel use the normal visitor actions.
+/// </summary>
 public class PreApprovalsController : AppController
 {
     private readonly NotificationService _notify;
-    public PreApprovalsController(AppDbContext db, NotificationService notify) : base(db) => _notify = notify;
-
-    private IQueryable<PreApproval> Scoped()
-    {
-        IQueryable<PreApproval> q = Db.PreApprovals.Include(p => p.Resident);
-        if (IsResident)
-        {
-            var rid = User.ResidentId() ?? -1;
-            q = q.Where(p => p.ResidentId == rid);
-        }
-        return q;
-    }
+    private readonly AuditService _audit;
+    public PreApprovalsController(AppDbContext db, NotificationService notify, AuditService audit) : base(db) { _notify = notify; _audit = audit; }
 
     public async Task<IActionResult> Index(string? q, bool all = false)
     {
-        var now = DateTime.Now;
-        var query = Scoped();
-        if (!all) query = query.Where(p => p.Status == "Active" && p.ValidTill >= now);
+        var now = DateTime.UtcNow;
+        var query = (await VisitsAsync()).Where(v => v.PreapprovedByUserId != null);
+        if (!all) query = query.Where(p => p.StatusId == VisitStatus.Preapproved && p.ValidUntilUtc >= now);
         if (!string.IsNullOrWhiteSpace(q))
         {
             q = q.Trim();
-            query = query.Where(p => p.VisitorName.Contains(q) || p.Mobile.Contains(q) || p.Resident.FlatNo.Contains(q) || p.AccessCode == q);
+            var token = q.ToLowerInvariant();
+            query = query.Where(p => p.VisitorName.Contains(q) || p.VisitorMobile.Contains(q) ||
+                                     p.Flat.FlatNumber.Contains(q) ||
+                                     (token.Length >= 6 && p.PassQrToken != null && p.PassQrToken.StartsWith(token)));
         }
         ViewBag.Q = q;
         ViewBag.All = all;
-        return View(await query.OrderByDescending(p => p.CreatedAt).Take(200).ToListAsync());
+        return View(await query.OrderByDescending(p => p.SubmittedAtUtc).Take(200).ToListAsync());
     }
 
     [HttpGet]
     public async Task<IActionResult> Create()
     {
-        await LoadResidentsAsync();
-        var now = DateTime.Now;
-        var start = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0);
-        return View(new PreApprovalVM { ValidFrom = start, ValidTill = start.AddDays(1) });
+        await LoadFlatsAsync(IsResident);
+        var vm = new PreApprovalVM();
+        var now = Tz.Now;
+        vm.ValidTill = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0).AddDays(1);
+        if (IsResident)
+        {
+            var mine = await MyFlatIdsAsync();
+            if (mine.Count == 1) vm.FlatId = mine[0];
+            ViewBag.ShowFlatPicker = mine.Count > 1;
+        }
+        else ViewBag.ShowFlatPicker = true;
+        return View(vm);
     }
 
     [HttpPost]
     public async Task<IActionResult> Create(PreApprovalVM vm)
     {
-        int residentId;
+        var sid = SocietyId; var uid = UserId;
+        long flatId;
         if (IsResident)
         {
-            residentId = User.ResidentId() ?? 0;
-            ModelState.Remove(nameof(vm.ResidentId));
+            var mine = await MyFlatIdsAsync();
+            flatId = vm.FlatId ?? (mine.Count == 1 ? mine[0] : 0);
+            if (!mine.Contains(flatId) ||
+                !await Db.FlatResidents.AnyAsync(r => r.UserId == uid && r.FlatId == flatId && r.IsActive && r.CanApproveVisitors))
+                ModelState.AddModelError(nameof(vm.FlatId), "You cannot pre-approve visitors for this flat");
         }
         else
         {
-            if (vm.ResidentId == null) ModelState.AddModelError(nameof(vm.ResidentId), "Select the flat or resident");
-            residentId = vm.ResidentId ?? 0;
+            if (vm.FlatId == null) ModelState.AddModelError(nameof(vm.FlatId), "Select the flat");
+            flatId = vm.FlatId ?? 0;
         }
-        var resident = await Db.Residents.FirstOrDefaultAsync(r => r.Id == residentId && r.IsActive);
-        if (resident == null && ModelState.IsValid) ModelState.AddModelError(nameof(vm.ResidentId), "This resident is not available");
+
+        var flat = await (await UsableFlatsAsync()).Include(f => f.Wing)
+            .FirstOrDefaultAsync(f => f.FlatId == flatId);
+        if (flat == null && ModelState.IsValid) ModelState.AddModelError(nameof(vm.FlatId), "This flat is not available");
 
         if (!ModelState.IsValid)
         {
-            await LoadResidentsAsync();
+            await LoadFlatsAsync(IsResident);
+            ViewBag.ShowFlatPicker = !IsResident || (await MyFlatIdsAsync()).Count > 1;
             return View(vm);
         }
 
-        var p = new PreApproval
+        var now = DateTime.UtcNow;
+        var v = new VisitorRequest
         {
-            ResidentId = resident!.Id,
+            SocietyId = sid,
+            FlatId = flat!.FlatId,
             VisitorName = vm.VisitorName.Trim(),
-            Mobile = vm.Mobile,
-            Category = vm.Category,
-            ValidFrom = vm.ValidFrom,
-            ValidTill = vm.ValidTill,
-            IsRecurring = vm.IsRecurring,
-            Status = "Active",
-            AccessCode = RandomNumberGenerator.GetInt32(100000, 1000000).ToString(),
-            CreatedById = User.UserId()
+            VisitorMobile = vm.Mobile,
+            Purpose = vm.Category,
+            StatusId = VisitStatus.Preapproved,
+            RequestSource = Source,
+            SubmittedAtUtc = now,
+            CreatedByUserId = uid,
+            PreapprovedByUserId = uid,
+            PreapprovalAtUtc = now,
+            ValidUntilUtc = Tz.ToUtc(vm.ValidTill),
+            PassQrToken = Guid.NewGuid().ToString("N"),
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
         };
-        Db.PreApprovals.Add(p);
+        Db.VisitorRequests.Add(v);
+        await Db.SaveChangesAsync();
+        Db.VisitorDecisions.Add(new VisitorDecision
+        {
+            VisitorRequestId = v.VisitorRequestId, Decision = DbValues.DecisionPreapproved, DecisionByUserId = uid,
+            DecisionAtUtc = now, PreviousStatusId = null, NewStatusId = VisitStatus.Preapproved, RequestSource = v.RequestSource!
+        });
         await Db.SaveChangesAsync();
 
-        await _notify.ToStaffAsync("Pre-approved visitor",
-            $"{p.Category} - {p.VisitorName} for {resident.FlatNo}, valid till {Ui.Dt(p.ValidTill)}.", "pre-approved");
+        await _notify.ToStaffAsync(sid, "Pre-approved visitor",
+            $"{v.Purpose} - {v.VisitorName} for {flat.Label}, valid till {Ui.Dt(v.ValidUntilUtc)}.", "PREAPPROVAL", v.VisitorRequestId, wingId: flat.WingId);
 
-        FlashOk($"Pre-approval saved. Access code: {p.AccessCode}");
-        return RedirectToAction(nameof(Index));
-    }
-
-    [Authorize(Roles = Roles.Staff), HttpPost]
-    public async Task<IActionResult> CheckIn(int id)
-    {
-        var p = await Scoped().FirstOrDefaultAsync(x => x.Id == id);
-        if (p == null) return NotFound();
-        var now = DateTime.Now;
-        if (p.Status != "Active" || now < p.ValidFrom || now > p.ValidTill)
-        {
-            FlashErr("This pre-approval is not valid right now.");
-            return RedirectToAction(nameof(Index));
-        }
-
-        var v = new Visitor
-        {
-            VisitorCode = await CodeGen.NextVisitorCodeAsync(Db),
-            VisitorName = p.VisitorName,
-            Mobile = p.Mobile,
-            Purpose = p.Category,
-            ResidentId = p.ResidentId,
-            ExpectedTime = now,
-            Status = VisitStatus.CheckedIn,
-            InTime = now,
-            ValidTill = p.ValidTill,
-            PreApprovalId = p.Id,
-            CreatedById = User.UserId(),
-            CreatedAt = now
-        };
-        Db.Visitors.Add(v);
-        if (!p.IsRecurring) p.Status = "Used";
-        await Db.SaveChangesAsync();
-
-        await _notify.ToResidentAsync(p.ResidentId, "Pre-approved visitor arrived", $"{p.VisitorName} ({p.Category}) entered at {Ui.Tm(now)}.", "visitor-in");
-        FlashOk("Pre-approved visitor checked in.");
-        return RedirectToAction("Details", "Visitors", new { id = v.Id });
-    }
-
-    [HttpPost]
-    public async Task<IActionResult> Cancel(int id)
-    {
-        var p = await Scoped().FirstOrDefaultAsync(x => x.Id == id);
-        if (p == null) return NotFound();
-        if (p.Status == "Active")
-        {
-            p.Status = "Cancelled";
-            await Db.SaveChangesAsync();
-            FlashOk("Pre-approval cancelled.");
-        }
+        await _audit.LogAsync("PREAPPROVAL_CREATED", "VisitorRequest", v.VisitorRequestId, $"{v.VisitorName} pre-approved for flat {flat.Label} until {Ui.Dt(v.ValidUntilUtc)}.");
+        FlashOk($"Pre-approval saved. Pass code: {Ui.PassCode(v.PassQrToken)}");
         return RedirectToAction(nameof(Index));
     }
 }

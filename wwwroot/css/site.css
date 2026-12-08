@@ -2478,3 +2478,302 @@ button.hb {
         break-inside: avoid;
     }
 }
+
+/* ===== Calendar ===== */
+.dp {
+    position: relative;
+    display: block;
+}
+
+    .dp input {
+        padding-right: 3.1rem !important;
+    }
+
+.dp-btn {
+    position: absolute;
+    right: .35rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--ink-2);
+    cursor: pointer;
+    transition: background-color .2s, color .2s;
+}
+
+    .dp-btn:hover {
+        background: var(--field-hi);
+        color: var(--brand);
+    }
+
+input[type="date"]::-webkit-calendar-picker-indicator, input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+    display: none;
+}
+
+.dp-pop {
+    position: fixed;
+    z-index: 70;
+    width: 19.5rem;
+    padding: .9rem;
+    border-radius: 26px;
+    background: var(--glass-hi);
+    backdrop-filter: blur(30px) saturate(190%);
+    -webkit-backdrop-filter: blur(30px) saturate(190%);
+    border: 1px solid var(--glass-edge);
+    box-shadow: 0 24px 60px rgba(0,0,0,.24), var(--hl);
+    user-select: none;
+    animation: tray-in .42s var(--ease);
+}
+
+    .dp-pop.closing {
+        animation: tray-out .15s ease-in forwards;
+        pointer-events: none;
+    }
+
+    .dp-pop.sheet {
+        inset: auto 0 0 0;
+        width: auto;
+        border-radius: 30px 30px 0 0;
+        padding: 1.1rem 1.1rem calc(1.1rem + env(safe-area-inset-bottom, 0px));
+        animation: sheet-up .5s var(--ease);
+    }
+
+@keyframes sheet-up {
+    from {
+        opacity: 0;
+        transform: translateY(48px);
+    }
+}
+
+.dp-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 69;
+    background: rgba(6,10,21,.4);
+    backdrop-filter: blur(4px);
+}
+
+.dp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .4rem;
+    margin-bottom: .6rem;
+}
+
+.dp-title {
+    flex: 1;
+    border: 0;
+    background: none;
+    padding: .45rem;
+    border-radius: 12px;
+    color: var(--ink);
+    font: 650 1rem var(--font);
+    letter-spacing: -.01em;
+    cursor: pointer;
+    transition: background-color .2s;
+}
+
+    .dp-title:hover {
+        background: var(--field);
+    }
+
+.dp-nav {
+    width: 2.2rem;
+    height: 2.2rem;
+    border: 0;
+    border-radius: 50%;
+    background: var(--field);
+    color: var(--ink);
+    font: 600 1.25rem/1 var(--font);
+    cursor: pointer;
+    transition: background-color .2s, transform .1s;
+}
+
+    .dp-nav:hover {
+        background: var(--field-hi);
+    }
+
+    .dp-nav:active {
+        transform: scale(.9);
+        transition-duration: 0s;
+    }
+
+.dp-dow, .dp-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+}
+
+    .dp-dow span {
+        text-align: center;
+        padding: .3rem 0;
+        color: var(--ink-2);
+        font-size: .72rem;
+        font-weight: 600;
+    }
+
+.dp-grid {
+    gap: 2px;
+}
+
+.dp-day {
+    position: relative;
+    aspect-ratio: 1;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: var(--ink);
+    font: 500 .92rem var(--font);
+    cursor: pointer;
+    transition: background-color .15s, transform .1s;
+}
+
+    .dp-day:hover {
+        background: var(--field-hi);
+    }
+
+    .dp-day:active {
+        transform: scale(.88);
+        transition-duration: 0s;
+    }
+
+    .dp-day.out {
+        color: var(--ink-2);
+        opacity: .45;
+    }
+
+    .dp-day.today {
+        box-shadow: inset 0 0 0 1.5px var(--brand);
+        color: var(--brand);
+        font-weight: 700;
+    }
+
+    .dp-day.sel {
+        background: linear-gradient(145deg, var(--brand), var(--brand-2));
+        color: var(--on-brand);
+        font-weight: 700;
+        box-shadow: 0 4px 14px color-mix(in srgb, var(--brand) 40%, transparent);
+    }
+
+    .dp-day:disabled {
+        opacity: .22;
+        cursor: not-allowed;
+    }
+
+.dp-months {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: .4rem;
+    padding: .3rem 0;
+}
+
+    .dp-months button {
+        min-height: 3.1rem;
+        border: 0;
+        border-radius: 16px;
+        background: var(--field);
+        color: var(--ink);
+        font: 600 .95rem var(--font);
+        cursor: pointer;
+        transition: background-color .2s, transform .1s;
+    }
+
+        .dp-months button:hover {
+            background: var(--field-hi);
+        }
+
+        .dp-months button:active {
+            transform: scale(.95);
+            transition-duration: 0s;
+        }
+
+        .dp-months button.on {
+            background: var(--brand);
+            color: var(--on-brand);
+        }
+
+.dp-time {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-top: .8rem;
+    padding-top: .8rem;
+    border-top: 1px solid var(--line);
+}
+
+    .dp-time select {
+        appearance: none;
+        -webkit-appearance: none;
+        min-height: 2.4rem;
+        min-width: 3.3rem;
+        padding: 0 .7rem;
+        border: 0;
+        border-radius: 12px;
+        background: var(--field);
+        color: var(--ink);
+        font: 600 .95rem var(--font);
+        text-align: center;
+        text-align-last: center;
+        cursor: pointer;
+    }
+
+.dp-ampm {
+    display: flex;
+    margin-left: auto;
+    padding: .2rem;
+    border-radius: 99px;
+    background: var(--field);
+}
+
+    .dp-ampm button {
+        border: 0;
+        background: none;
+        padding: .35rem .8rem;
+        border-radius: 99px;
+        color: var(--ink-2);
+        font: 650 .82rem var(--font);
+        cursor: pointer;
+        transition: background-color .25s, color .25s;
+    }
+
+        .dp-ampm button.on {
+            background: var(--field-hi);
+            color: var(--ink);
+            box-shadow: var(--hl);
+        }
+
+.dp-foot {
+    display: flex;
+    align-items: center;
+    gap: .3rem;
+    margin-top: .8rem;
+}
+
+.dp-link {
+    border: 0;
+    background: none;
+    padding: .4rem .6rem;
+    border-radius: 10px;
+    color: var(--brand);
+    font: 600 .88rem var(--font);
+    cursor: pointer;
+}
+
+    .dp-link:hover {
+        background: var(--field);
+    }
+
+.dp-foot .btn {
+    margin-left: auto;
+}
+
+@media print {
+    .dp-pop, .dp-scrim, .dp-btn {
+        display: none !important;
+    }
+}

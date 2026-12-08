@@ -11,12 +11,19 @@ namespace DwaarixVMS.Controllers;
 public class EmergencyController : AppController
 {
     private readonly NotificationService _notify;
-    public EmergencyController(AppDbContext db, NotificationService notify) : base(db) => _notify = notify;
+    private readonly AuditService _audit;
+    public EmergencyController(AppDbContext db, NotificationService notify, AuditService audit) : base(db) { _notify = notify; _audit = audit; }
+
+    private async Task LoadAlertsAsync()
+    {
+        var sid = SocietyId;
+        ViewBag.Alerts = await Db.EmergencyAlerts.Include(e => e.RaisedBy).Where(e => e.SocietyId == sid)
+            .OrderBy(e => e.IsResolved).ThenByDescending(e => e.RaisedAtUtc).Take(30).ToListAsync();
+    }
 
     public async Task<IActionResult> Index()
     {
-        ViewBag.Alerts = await Db.Emergencies.Include(e => e.RaisedBy)
-            .OrderBy(e => e.IsResolved).ThenByDescending(e => e.RaisedAt).Take(30).ToListAsync();
+        await LoadAlertsAsync();
         return View(new EmergencyVM());
     }
 
@@ -25,32 +32,42 @@ public class EmergencyController : AppController
     {
         if (!ModelState.IsValid)
         {
-            ViewBag.Alerts = await Db.Emergencies.Include(e => e.RaisedBy)
-                .OrderBy(e => e.IsResolved).ThenByDescending(e => e.RaisedAt).Take(30).ToListAsync();
+            await LoadAlertsAsync();
             return View("Index", vm);
         }
 
-        var e = new Emergency { Type = vm.Type, Message = vm.Message.Trim(), RaisedById = User.UserId() };
-        Db.Emergencies.Add(e);
+        var e = new EmergencyAlert
+        {
+            SocietyId = SocietyId,
+            AlertType = vm.Type,
+            Message = vm.Message.Trim(),
+            RaisedByUserId = UserId,
+            RaisedAtUtc = DateTime.UtcNow
+        };
+        Db.EmergencyAlerts.Add(e);
         await Db.SaveChangesAsync();
 
         var who = IsResident ? "A resident" : "Security";
-        await _notify.ToEveryoneAsync($"Emergency: {e.Type}", $"{who} raised an alert. {e.Message}", "emergency");
+        await _notify.ToSocietyAsync(SocietyId, $"Emergency: {e.AlertType}", $"{who} raised an alert. {e.Message}", "EMERGENCY");
+        await _audit.LogAsync("EMERGENCY_RAISED", "EmergencyAlert", e.EmergencyAlertId, $"{e.AlertType}: {e.Message}");
         FlashOk("Emergency alert sent to everyone.");
         return RedirectToAction(nameof(Index));
     }
 
     [Authorize(Roles = Roles.Staff), HttpPost]
-    public async Task<IActionResult> Resolve(int id)
+    public async Task<IActionResult> Resolve(long id)
     {
-        var e = await Db.Emergencies.FindAsync(id);
+        var sid = SocietyId;
+        var e = await Db.EmergencyAlerts.FirstOrDefaultAsync(x => x.EmergencyAlertId == id && x.SocietyId == sid);
         if (e == null) return NotFound();
         if (!e.IsResolved)
         {
             e.IsResolved = true;
-            e.ResolvedAt = DateTime.Now;
+            e.ResolvedAtUtc = DateTime.UtcNow;
+            e.ResolvedByUserId = UserId;
             await Db.SaveChangesAsync();
-            await _notify.ToEveryoneAsync("Emergency resolved", $"The {e.Type} alert has been resolved.", "info");
+            await _notify.ToSocietyAsync(sid, "Emergency resolved", $"The {e.AlertType} alert has been resolved.", "EMERGENCY");
+            await _audit.LogAsync("EMERGENCY_RESOLVED", "EmergencyAlert", e.EmergencyAlertId, $"{e.AlertType} alert resolved.");
             FlashOk("Alert marked as resolved.");
         }
         return RedirectToAction(nameof(Index));

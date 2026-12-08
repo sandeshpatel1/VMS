@@ -1,25 +1,19 @@
 @{
     ViewData["Title"] = "Reports";
-
     var purposes = (string[])ViewBag.Purposes;
-
-    var statuses = (string[])ViewBag.Statuses;
-
+    var statuses = (int[])ViewBag.Statuses;
     var flats = (List<string>)ViewBag.Flats;
-
     var staff = (List<SelectListItem>)ViewBag.Staff;
-
     var presets = new (string Key, string Text)[]
-
     {
         ("today", "Today"), ("7d", "7 days"), ("30d", "30 days"), ("month", "This month"),
         ("lastmonth", "Last month"), ("90d", "90 days"), ("custom", "Custom")
-
     };
 }
 <div class="page-head">
     <div>
         <h1>Reports</h1>
+        <p class="sub"><strong>@ViewBag.SocietyName</strong></p>
         <p class="sub" id="rpRange">Loading...</p>
     </div>
     <div class="actions" style="margin:0">
@@ -31,7 +25,6 @@
 <section class="card rp-filters" aria-label="Report filters">
     <div class="rp-presets" role="group" aria-label="Date range">
         @foreach (var pr in presets)
-
         {
             <button type="button" data-preset="@pr.Key" aria-pressed="false">@pr.Text</button>
         }
@@ -43,31 +36,19 @@
     <div class="rp-selects">
         <div class="field">
             <label for="rpPurposeSel">Purpose</label>
-            <select id="rpPurposeSel" data-f="purpose"><option value="">All purposes</option>@foreach (var x in purposes)
-                {
-                    <option value="@x">@x</option>
-                }</select>
+            <select id="rpPurposeSel" data-f="purpose"><option value="">All purposes</option>@foreach (var x in purposes) { <option value="@x">@x</option> }</select>
         </div>
         <div class="field">
             <label for="rpStatusSel">Status</label>
-            <select id="rpStatusSel" data-f="status"><option value="">All statuses</option>@foreach (var x in statuses)
-                {
-                    <option value="@x">@Ui.StatusLabel(x)</option>
-                }</select>
+            <select id="rpStatusSel" data-f="status"><option value="">All statuses</option>@foreach (var x in statuses) { <option value="@x">@Ui.StatusLabel(x)</option> }</select>
         </div>
         <div class="field">
             <label for="rpFlatSel">Flat</label>
-            <select id="rpFlatSel" data-f="flat"><option value="">All flats</option>@foreach (var x in flats)
-                {
-                    <option value="@x">@x</option>
-                }</select>
+            <select id="rpFlatSel" data-f="flat"><option value="">All flats</option>@foreach (var x in flats) { <option value="@x">@x</option> }</select>
         </div>
         <div class="field">
             <label for="rpStaffSel">Logged by</label>
-            <select id="rpStaffSel" data-f="loggedBy"><option value="">Everyone</option>@foreach (var x in staff)
-                {
-                    <option value="@x.Value">@x.Text</option>
-                }</select>
+            <select id="rpStaffSel" data-f="loggedBy"><option value="">Everyone</option>@foreach (var x in staff) { <option value="@x.Value">@x.Text</option> }</select>
         </div>
         <div class="field">
             <label for="rpSearch">Search</label>
@@ -114,6 +95,7 @@
                         <th data-sort="flat">Flat</th>
                         <th data-sort="purpose">Purpose</th>
                         <th data-sort="status">Status</th>
+                        <th data-sort="decidedBy">Approved by</th>
                         <th data-sort="created">Registered</th>
                         <th data-sort="inTime">In</th>
                         <th data-sort="outTime">Out</th>

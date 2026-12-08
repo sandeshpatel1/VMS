@@ -1,5 +1,7 @@
 using DwaarixVMS.Data;
+using DwaarixVMS.Helpers;
 using DwaarixVMS.Services;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Features;
@@ -8,9 +10,17 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddDbContext<AppDbContext>(o =>
-    o.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+var connection = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connection))
+    throw new InvalidOperationException(
+        "ConnectionStrings:DefaultConnection is not set. Use 'dotnet user-secrets set' (development) or an environment variable (production).");
+
+builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlServer(connection));
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<AuditService>();
+
+Passwords.HashNewPasswords = builder.Configuration.GetValue<bool>("Auth:HashPasswords");
 
 builder.Services.AddControllersWithViews(o =>
     o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
@@ -27,6 +37,18 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         o.SlidingExpiration = true;
         o.Cookie.Name = "Dwaarix.Auth";
         o.Cookie.HttpOnly = true;
+        // A user who is blocked or switched off is signed out on the next request.
+        o.Events.OnValidatePrincipal = async ctx =>
+        {
+            var id = ctx.Principal?.UserId() ?? 0;
+            var db = ctx.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+            var ok = await db.Users.AsNoTracking().AnyAsync(u => u.UserId == id && u.IsActive && !u.IsBlocked);
+            if (!ok)
+            {
+                ctx.RejectPrincipal();
+                await ctx.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            }
+        };
     });
 
 // Every page needs a signed-in user unless it is marked [AllowAnonymous].
@@ -34,19 +56,20 @@ builder.Services.AddAuthorization(o =>
     o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 var app = builder.Build();
+Tz.Accessor = app.Services.GetRequiredService<IHttpContextAccessor>();
 
-// If the SQL script has not been run yet, create the tables and demo data automatically.
+// The app only reads and writes existing tables. It does not create or change anything in the database.
 using (var scope = app.Services.CreateScope())
 {
     try
     {
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        db.Database.EnsureCreated();
-        DbSeeder.Seed(db);
+        if (!await db.Database.CanConnectAsync())
+            app.Logger.LogError("Cannot connect to the database. Check ConnectionStrings:DefaultConnection.");
     }
     catch (Exception ex)
     {
-        app.Logger.LogError(ex, "Database setup failed. Check the connection string in appsettings.json.");
+        app.Logger.LogError(ex, "Database check failed. Check ConnectionStrings:DefaultConnection.");
     }
 }
 

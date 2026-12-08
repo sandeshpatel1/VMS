@@ -1,4 +1,4 @@
-@model List<Delivery>
+@model List<DeliveryEntry>
 @{
     ViewData["Title"] = "Deliveries";
     var isStaff = User.IsInRole(Roles.Admin) || User.IsInRole(Roles.Watchman);
@@ -25,17 +25,17 @@ else
         <div class="row">
             <div class="avatar" aria-hidden="true">@Html.Icon("truck")</div>
             <div class="row-main">
-                <strong>@d.Company, flat @d.Resident.FlatNo</strong>
-                <span>@d.PersonName, @d.Mobile</span>
-                <span>@("Arrived " + Ui.Dt(d.ArrivedAt) + (string.IsNullOrWhiteSpace(d.Remarks) ? "" : ". " + d.Remarks))</span>
+                <strong>@d.CompanyService, flat @d.Flat.Label</strong>
+                <span>@d.DeliveryPersonName, @d.MobileNumber</span>
+                <span>@("Arrived " + Ui.Dt(d.EntryAtUtc) + (string.IsNullOrWhiteSpace(d.Remarks) ? "" : ". " + d.Remarks))</span>
             </div>
             <div class="row-end">
-                @if (d.CollectedAt == null) { <span class="pill pending">At gate</span> }
-                else { <span class="pill ok">Collected</span><span>@Ui.Tm(d.CollectedAt)</span> }
+                @if (d.ExitAtUtc == null) { <span class="pill pending">At gate</span> }
+                else { <span class="pill ok">Collected</span><span>@Ui.Tm(d.ExitAtUtc)</span> }
             </div>
-            @if (isStaff && d.CollectedAt == null)
+            @if (isStaff && d.ExitAtUtc == null)
             {
-                <div class="row-actions"><form asp-action="Collect" method="post"><input type="hidden" name="id" value="@d.Id" /><button class="btn ok sm" type="submit">@Html.Icon("check")Mark collected</button></form></div>
+                <div class="row-actions"><form asp-action="Collect" method="post"><input type="hidden" name="id" value="@d.DeliveryEntryId" /><button class="btn ok sm" type="submit">@Html.Icon("check")Mark collected</button></form></div>
             }
         </div>
     }

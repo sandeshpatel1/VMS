@@ -15,7 +15,7 @@
             <span asp-validation-for="Password"></span>
             <small class="hint">@(Model.Id == 0 ? "8 or more characters, with a letter and a number." : "Leave empty to keep the current password.")</small>
         </div>
-        <div class="field"><label asp-for="Mobile"></label><input asp-for="Mobile" type="tel" inputmode="numeric" maxlength="10" placeholder="Optional" /><span asp-validation-for="Mobile"></span></div>
+        <div class="field"><label asp-for="Mobile"></label><input asp-for="Mobile" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" /><span asp-validation-for="Mobile"></span></div>
     </div>
     <div class="two">
         <div class="field">
@@ -24,12 +24,14 @@
             <span asp-validation-for="Role"></span>
         </div>
         <div class="field">
-            <label asp-for="ResidentId"></label>
-            <select asp-for="ResidentId" asp-items="@((IEnumerable<SelectListItem>)ViewBag.Residents)"><option value="">Not linked</option></select>
-            <span asp-validation-for="ResidentId"></span>
+            <label asp-for="FlatId"></label>
+            <select asp-for="FlatId" asp-items="@((IEnumerable<SelectListItem>)ViewBag.Flats)"><option value="">Not linked</option></select>
+            <span asp-validation-for="FlatId"></span>
             <small class="hint">Required for the Resident role.</small>
         </div>
     </div>
+    <label class="check"><input asp-for="IsPrimaryOwner" type="checkbox" /> Primary owner of the flat</label>
+    <label class="check"><input asp-for="CanApproveVisitors" type="checkbox" /> Can approve visitors for the flat</label>
     <label class="check"><input asp-for="IsActive" type="checkbox" /> Account is active</label>
     <div class="actions"><button class="btn primary" type="submit">Save user</button><a class="btn ghost" asp-action="Index">Cancel</a></div>
 </form>

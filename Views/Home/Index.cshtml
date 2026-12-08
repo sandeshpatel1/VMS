@@ -2,16 +2,29 @@
 @{
     ViewData["Title"] = "Dashboard";
     var isStaff = User.IsInRole(Roles.Admin) || User.IsInRole(Roles.Watchman);
-    var hour = DateTime.Now.Hour;
+    var hour = Tz.Now.Hour;
     var greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
     var firstName = (User.Identity?.Name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
 }
 <div class="page-head">
     <div>
         <h1>@greet, @firstName</h1>
-        <p class="sub">@DateTime.Now.ToString("dddd, dd MMMM yyyy")</p>
+        <p class="sub">@User.SocietyName() &middot; @Tz.Now.ToString("dddd, dd MMMM yyyy")</p>
     </div>
 </div>
+
+@if (ViewBag.NoWings == true)
+{
+    <div class="toast bad" role="alert">@Html.Icon("alert")No wings are assigned to you, so no visitors or flats are shown. Ask the society admin.</div>
+}
+
+@if (isStaff)
+{
+    <form asp-controller="Visitors" asp-action="Find" method="get" class="filters" style="grid-template-columns:1fr auto">
+        <label class="search">@Html.Icon("search")<input type="search" name="code" placeholder="Find a visitor: pass code, QR text or visitor ID" autocomplete="off" aria-label="Find a visitor by pass code" /></label>
+        <button class="btn primary" type="submit">Find</button>
+    </form>
+}
 
 <div class="stats">
     <div class="stat"><b>@Model.Inside</b><span>Inside now</span></div>
@@ -54,18 +67,18 @@ else
     {
         <div class="row">
             <partial name="_Avatar" model="v" />
-            <a class="row-main" asp-controller="Visitors" asp-action="Details" asp-route-id="@v.Id">
+            <a class="row-main" asp-controller="Visitors" asp-action="Details" asp-route-id="@v.VisitorRequestId">
                 <strong>@v.VisitorName</strong>
-                <span>@v.Purpose, flat @v.Resident.FlatNo, @Ui.Tm(v.CreatedAt)</span>
+                <span>@v.Purpose, flat @v.Flat.Label, @Ui.Tm(v.SubmittedAtUtc)</span>
             </a>
-            <div class="row-end"><partial name="_Status" model="v.Status" /></div>
+            <div class="row-end"><partial name="_Status" model="v.EffectiveStatus" /></div>
             <div class="row-actions">
                 <form asp-controller="Visitors" asp-action="Decide" method="post">
-                    <input type="hidden" name="id" value="@v.Id" /><input type="hidden" name="approve" value="true" /><input type="hidden" name="returnUrl" value="/" />
+                    <input type="hidden" name="id" value="@v.VisitorRequestId" /><input type="hidden" name="approve" value="true" /><input type="hidden" name="returnUrl" value="/" />
                     <button class="btn ok sm" type="submit">@Html.Icon("check")@(isStaff ? "Approve for resident" : "Approve")</button>
                 </form>
                 <form asp-controller="Visitors" asp-action="Decide" method="post">
-                    <input type="hidden" name="id" value="@v.Id" /><input type="hidden" name="approve" value="false" /><input type="hidden" name="returnUrl" value="/" />
+                    <input type="hidden" name="id" value="@v.VisitorRequestId" /><input type="hidden" name="approve" value="false" /><input type="hidden" name="returnUrl" value="/" />
                     <button class="btn danger sm" type="submit">@Html.Icon("x")Reject</button>
                 </form>
             </div>
@@ -76,18 +89,18 @@ else
 
 @if (isStaff && Model.InsideList.Any())
 {
-    <div class="section-title"><h2>Inside the society</h2><a asp-controller="Visitors" asp-action="Index" asp-route-status="@VisitStatus.CheckedIn">See all</a></div>
+    <div class="section-title"><h2>Inside the society</h2><a asp-controller="Visitors" asp-action="Index" asp-route-status="@VisitStatus.Entered">See all</a></div>
     <div class="list">
     @foreach (var v in Model.InsideList)
     {
         <div class="row">
             <partial name="_Avatar" model="v" />
-            <a class="row-main" asp-controller="Visitors" asp-action="Details" asp-route-id="@v.Id">
+            <a class="row-main" asp-controller="Visitors" asp-action="Details" asp-route-id="@v.VisitorRequestId">
                 <strong>@v.VisitorName</strong>
-                <span>Flat @v.Resident.FlatNo, in at @Ui.Tm(v.InTime)</span>
+                <span>Flat @v.Flat.Label, in at @Ui.Tm(v.InTimeUtc)</span>
             </a>
             <form asp-controller="Visitors" asp-action="CheckOut" method="post">
-                <input type="hidden" name="id" value="@v.Id" /><input type="hidden" name="returnUrl" value="/" />
+                <input type="hidden" name="id" value="@v.VisitorRequestId" /><input type="hidden" name="returnUrl" value="/" />
                 <button class="btn ghost sm" type="submit">Check out</button>
             </form>
         </div>

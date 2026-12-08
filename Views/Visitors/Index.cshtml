@@ -33,16 +33,16 @@ else
     <div class="list">
     @foreach (var v in Model.Items)
     {
-        <a class="row" asp-action="Details" asp-route-id="@v.Id">
+        <a class="row" asp-action="Details" asp-route-id="@v.VisitorRequestId">
             <partial name="_Avatar" model="v" />
             <div class="row-main">
                 <strong>@v.VisitorName</strong>
-                <span>Flat @v.Resident.FlatNo, @v.Purpose</span>
-                <span>@v.VisitorCode</span>
+                <span>Flat @v.Flat.Label, @v.Purpose</span>
+                <span>@v.Code</span>
             </div>
             <div class="row-end">
-                <span>@v.CreatedAt.ToString("dd MMM yyyy")<br />@Ui.Tm(v.CreatedAt)</span>
-                <partial name="_Status" model="v.Status" />
+                <span>@Ui.Dt(v.SubmittedAtUtc)</span>
+                <partial name="_Status" model="v.EffectiveStatus" />
             </div>
         </a>
     }

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using DwaarixVMS.Helpers;
 
 namespace DwaarixVMS.Models;
 
@@ -37,14 +38,10 @@ public class VisitorCreateVM : IValidatableObject
 
     [Required(ErrorMessage = "Select a purpose")] public string Purpose { get; set; } = "";
 
-    [Required(ErrorMessage = "Select the flat or resident")]
-    [Range(1, int.MaxValue, ErrorMessage = "Select the flat or resident")]
-    [Display(Name = "Visiting flat / member")]
-    public int? ResidentId { get; set; }
-
-    [Required(ErrorMessage = "Enter the expected time")]
-    [Display(Name = "Expected time")]
-    public DateTime ExpectedTime { get; set; } = DateTime.Now;
+    [Required(ErrorMessage = "Select the flat")]
+    [Range(1, long.MaxValue, ErrorMessage = "Select the flat")]
+    [Display(Name = "Visiting flat")]
+    public long? FlatId { get; set; }
 
     [StringLength(250, ErrorMessage = "Remarks can be up to 250 characters")]
     public string? Remarks { get; set; }
@@ -55,8 +52,6 @@ public class VisitorCreateVM : IValidatableObject
     {
         if (!string.IsNullOrEmpty(Purpose) && !Lists.Purposes.Contains(Purpose))
             yield return new ValidationResult("Select a purpose from the list", new[] { nameof(Purpose) });
-        if (ExpectedTime < DateTime.Now.AddDays(-1) || ExpectedTime > DateTime.Now.AddDays(30))
-            yield return new ValidationResult("Choose a time within the next 30 days", new[] { nameof(ExpectedTime) });
     }
 }
 
@@ -74,27 +69,21 @@ public class PreApprovalVM : IValidatableObject
 
     [Required(ErrorMessage = "Select a category")] public string Category { get; set; } = "";
 
-    [Display(Name = "Resident")]
-    public int? ResidentId { get; set; }
+    [Display(Name = "Flat")]
+    public long? FlatId { get; set; }
 
-    [Required(ErrorMessage = "Enter the start time"), Display(Name = "Valid from")]
-    public DateTime ValidFrom { get; set; } = DateTime.Now;
-
+    /// <summary>Entered in the society's local time.</summary>
     [Required(ErrorMessage = "Enter the end time"), Display(Name = "Valid till")]
-    public DateTime ValidTill { get; set; } = DateTime.Now.AddDays(1);
-
-    [Display(Name = "Allow multiple entries until expiry")]
-    public bool IsRecurring { get; set; }
+    public DateTime ValidTill { get; set; } = Tz.Now.AddDays(1);
 
     public IEnumerable<ValidationResult> Validate(ValidationContext ctx)
     {
         if (!string.IsNullOrEmpty(Category) && !Lists.PreCategories.Contains(Category))
             yield return new ValidationResult("Select a category from the list", new[] { nameof(Category) });
-        if (ValidTill <= ValidFrom)
-            yield return new ValidationResult("End time must be after the start time", new[] { nameof(ValidTill) });
-        if (ValidTill < DateTime.Now)
+        var now = Tz.Now;
+        if (ValidTill <= now)
             yield return new ValidationResult("End time is already in the past", new[] { nameof(ValidTill) });
-        if (ValidTill > ValidFrom.AddDays(365))
+        if (ValidTill > now.AddDays(365))
             yield return new ValidationResult("A pre-approval can last up to 365 days", new[] { nameof(ValidTill) });
     }
 }
@@ -113,10 +102,10 @@ public class DeliveryVM : IValidatableObject
 
     [Required(ErrorMessage = "Select the company")] public string Company { get; set; } = "";
 
-    [Required(ErrorMessage = "Select the flat or resident")]
-    [Range(1, int.MaxValue, ErrorMessage = "Select the flat or resident")]
+    [Required(ErrorMessage = "Select the flat")]
+    [Range(1, long.MaxValue, ErrorMessage = "Select the flat")]
     [Display(Name = "Delivering to")]
-    public int? ResidentId { get; set; }
+    public long? FlatId { get; set; }
 
     [StringLength(250, ErrorMessage = "Remarks can be up to 250 characters")]
     public string? Remarks { get; set; }
@@ -144,7 +133,7 @@ public class EmergencyVM : IValidatableObject
 
 public class UserVM : IValidatableObject
 {
-    public int Id { get; set; }
+    public long Id { get; set; }
 
     [Required(ErrorMessage = "Enter the full name"), StringLength(100)]
     [RegularExpression(Rx.Name, ErrorMessage = "Name can have letters, spaces and . ' - only")]
@@ -160,11 +149,19 @@ public class UserVM : IValidatableObject
 
     [Required(ErrorMessage = "Select a role")] public string Role { get; set; } = Roles.Watchman;
 
+    [Required(ErrorMessage = "Enter a mobile number")]
     [RegularExpression(Rx.Mobile, ErrorMessage = "Enter a valid 10-digit mobile number")]
-    public string? Mobile { get; set; }
+    [Display(Name = "Mobile number")]
+    public string Mobile { get; set; } = "";
 
-    [Display(Name = "Linked resident")]
-    public int? ResidentId { get; set; }
+    [Display(Name = "Flat")]
+    public long? FlatId { get; set; }
+
+    [Display(Name = "Primary owner of the flat")]
+    public bool IsPrimaryOwner { get; set; } = true;
+
+    [Display(Name = "Can approve visitors")]
+    public bool CanApproveVisitors { get; set; } = true;
 
     [Display(Name = "Active")]
     public bool IsActive { get; set; } = true;
@@ -177,16 +174,16 @@ public class UserVM : IValidatableObject
             yield return new ValidationResult("Set a password for the new user", new[] { nameof(Password) });
         if (!string.IsNullOrWhiteSpace(Password) && !System.Text.RegularExpressions.Regex.IsMatch(Password, Rx.Password))
             yield return new ValidationResult("Use 8 or more characters with at least one letter and one number", new[] { nameof(Password) });
-        if (Role == Roles.Resident && ResidentId == null)
-            yield return new ValidationResult("Link this login to a resident", new[] { nameof(ResidentId) });
+        if (Role == Roles.Resident && FlatId == null)
+            yield return new ValidationResult("Choose the flat this resident lives in", new[] { nameof(FlatId) });
     }
 }
 
 public class VisitorListVM
 {
-    public List<Visitor> Items { get; set; } = new();
+    public List<VisitorRequest> Items { get; set; } = new();
     public string? Q { get; set; }
-    public string? Status { get; set; }
+    public int? Status { get; set; }
     public DateTime? Date { get; set; }
 }
 
@@ -198,16 +195,6 @@ public class DashboardVM
     public int ActivePre { get; set; }
     public int Uncollected { get; set; }
     public int OpenEmergencies { get; set; }
-    public List<Visitor> PendingList { get; set; } = new();
-    public List<Visitor> InsideList { get; set; } = new();
-}
-
-public class ReportVM
-{
-    public DateTime From { get; set; }
-    public DateTime To { get; set; }
-    public List<Visitor> Rows { get; set; } = new();
-    public Dictionary<string, int> ByStatus { get; set; } = new();
-    public Dictionary<string, int> ByPurpose { get; set; } = new();
-    public Dictionary<DateTime, int> ByDay { get; set; } = new();
+    public List<VisitorRequest> PendingList { get; set; } = new();
+    public List<VisitorRequest> InsideList { get; set; } = new();
 }

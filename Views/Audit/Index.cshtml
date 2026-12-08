@@ -1,0 +1,36 @@
+@model List<AuditLog>
+@{
+    ViewData["Title"] = "Activity log";
+    var names = (Dictionary<long, string>)ViewBag.Names;
+}
+<div class="page-head"><div><h1>Activity log</h1><p class="sub">@User.SocietyName(). The latest @Model.Count actions.</p></div></div>
+<form method="get" class="filters" style="grid-template-columns:1fr auto">
+    <label class="search">@Html.Icon("search")<input type="search" name="q" value="@ViewBag.Q" placeholder="Search by action or description" aria-label="Search the activity log" /></label>
+    <button class="btn ghost" type="submit">Search</button>
+</form>
+@if (!Model.Any())
+{
+    <div class="card empty"><p>Nothing logged yet.</p></div>
+}
+else
+{
+    <section class="card">
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Details</th><th>IP</th></tr></thead>
+                <tbody>
+                @foreach (var a in Model)
+                {
+                    <tr>
+                        <td>@Ui.Dt(a.CreatedAtUtc)</td>
+                        <td>@(a.ActorUserId.HasValue && names.TryGetValue(a.ActorUserId.Value, out var n) ? n : "-")</td>
+                        <td>@a.ActionCode</td>
+                        <td style="white-space:normal;min-width:18rem">@a.Description</td>
+                        <td>@(a.IpAddress ?? "-")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

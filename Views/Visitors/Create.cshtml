@@ -36,13 +36,12 @@
     </div>
 
     <div class="field">
-        <label asp-for="ResidentId"></label>
-        <label class="search">@Html.Icon("search")<input type="search" data-filter-select="#ResidentId" placeholder="Type a flat number or name to narrow the list" aria-label="Filter residents" /></label>
-        <select asp-for="ResidentId" asp-items="@((IEnumerable<SelectListItem>)ViewBag.Residents)"><option value="">Select resident</option></select>
-        <span asp-validation-for="ResidentId"></span>
+        <label asp-for="FlatId"></label>
+        <label class="search">@Html.Icon("search")<input type="search" data-filter-select="#FlatId" placeholder="Type a flat number or name to narrow the list" aria-label="Filter flats" /></label>
+        <select asp-for="FlatId" asp-items="@((IEnumerable<SelectListItem>)ViewBag.Flats)"><option value="">Select flat</option></select>
+        <span asp-validation-for="FlatId"></span>
     </div>
 
-    <div class="field"><label asp-for="ExpectedTime"></label><input asp-for="ExpectedTime" type="datetime-local" /><span asp-validation-for="ExpectedTime"></span></div>
     <div class="field"><label asp-for="Remarks"></label><textarea asp-for="Remarks" placeholder="Anything the resident should know (optional)"></textarea><span asp-validation-for="Remarks"></span></div>
 
     <div class="actions"><button class="btn primary" type="submit">Register visitor</button><a class="btn ghost" asp-action="Index">Cancel</a></div>

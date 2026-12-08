@@ -1,7 +1,7 @@
-@model Visitor
-@if (!string.IsNullOrEmpty(Model.PhotoPath))
+@model VisitorRequest
+@if (Model.HasPhoto)
 {
-    <img class="avatar" src="@Model.PhotoPath" alt="" />
+    <img class="avatar" src="@Url.Action("Photo", "Visitors", new { id = Model.VisitorRequestId })" alt="" loading="lazy" />
 }
 else
 {

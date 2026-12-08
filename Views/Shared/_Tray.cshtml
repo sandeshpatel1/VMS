@@ -1,16 +1,9 @@
 @model List<Notification>
 @{
     int unread = ViewBag.Unread;
-    string Tone(string type) => type switch
+    string Ago(DateTime whenUtc)
     {
-        "visitor-in" or "visitor-approved" or "pre-approved" => "ok",
-        "visitor-out" or "visitor-rejected" or "visitor-cancelled" or "emergency" => "bad",
-        "visitor-pending" => "warn",
-        _ => "info"
-    };
-    string Ago(DateTime when)
-    {
-        var span = DateTime.Now - when;
+        var span = DateTime.UtcNow - whenUtc;
         if (span.TotalMinutes < 1) return "Just now";
         if (span.TotalMinutes < 60) return (int)span.TotalMinutes + " min ago";
         if (span.TotalHours < 24) return (int)span.TotalHours + " hr ago";
@@ -19,7 +12,7 @@
             var days = (int)span.TotalDays;
             return days + (days == 1 ? " day ago" : " days ago");
         }
-        return when.ToString("dd MMM");
+        return Tz.ToLocal(whenUtc).ToString("dd MMM");
     }
 }
 <div class="tray-head">
@@ -43,11 +36,11 @@ else
         {
             <li class="tray-item @(n.IsRead ? "" : "unread")">
                 <a asp-controller="Notifications" asp-action="Index">
-                    <i class="tdot @Tone(n.Type)" aria-hidden="true"></i>
+                    <i class="tdot @Ui.NoteTone(n.Kind.TypeCode)" aria-hidden="true"></i>
                     <div>
                         <strong>@n.Title</strong>
                         <span>@n.Message</span>
-                        <time datetime="@n.CreatedAt.ToString("s")">@Ago(n.CreatedAt)</time>
+                        <time datetime="@n.CreatedAtUtc.ToString("s")Z">@Ago(n.CreatedAtUtc)</time>
                     </div>
                 </a>
             </li>

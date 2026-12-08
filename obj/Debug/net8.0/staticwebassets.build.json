@@ -1,6 +1,6 @@
 {
   "Version": 1,
-  "Hash": "KYcxq1Ik8qiDFgl020y65FPbEZ9oSvNDJX3C07uSklg=",
+  "Hash": "aINF9RtyvqVaUlSlbgg4QXLof7UYOMyrfnXsbcjCTxY=",
   "Source": "DwaarixVMS",
   "BasePath": "_content/DwaarixVMS",
   "Mode": "Default",
@@ -34,6 +34,25 @@
       "CopyToOutputDirectory": "Never",
       "CopyToPublishDirectory": "PreserveNewest",
       "OriginalItemSpec": "wwwroot\\css\\site.css"
+    },
+    {
+      "Identity": "F:\\Sandesh\\DwaarixVMS\\DwaarixVMS\\DwaarixVMS\\wwwroot\\js\\dp.js",
+      "SourceId": "DwaarixVMS",
+      "SourceType": "Discovered",
+      "ContentRoot": "F:\\Sandesh\\DwaarixVMS\\DwaarixVMS\\DwaarixVMS\\wwwroot\\",
+      "BasePath": "_content/DwaarixVMS",
+      "RelativePath": "js/dp.js",
+      "AssetKind": "All",
+      "AssetMode": "All",
+      "AssetRole": "Primary",
+      "AssetMergeBehavior": "PreferTarget",
+      "AssetMergeSource": "",
+      "RelatedAsset": "",
+      "AssetTraitName": "",
+      "AssetTraitValue": "",
+      "CopyToOutputDirectory": "Never",
+      "CopyToPublishDirectory": "PreserveNewest",
+      "OriginalItemSpec": "wwwroot\\js\\dp.js"
     },
     {
       "Identity": "F:\\Sandesh\\DwaarixVMS\\DwaarixVMS\\DwaarixVMS\\wwwroot\\js\\reports.js",
@@ -110,6 +129,25 @@
       "CopyToOutputDirectory": "Never",
       "CopyToPublishDirectory": "PreserveNewest",
       "OriginalItemSpec": "wwwroot\\uploads\\visitors\\.gitkeep"
+    },
+    {
+      "Identity": "F:\\Sandesh\\DwaarixVMS\\DwaarixVMS\\DwaarixVMS\\wwwroot\\uploads\\visitors\\06dc842afd6c452abe8932c21c86dabb.jpg",
+      "SourceId": "DwaarixVMS",
+      "SourceType": "Discovered",
+      "ContentRoot": "F:\\Sandesh\\DwaarixVMS\\DwaarixVMS\\DwaarixVMS\\wwwroot\\",
+      "BasePath": "_content/DwaarixVMS",
+      "RelativePath": "uploads/visitors/06dc842afd6c452abe8932c21c86dabb.jpg",
+      "AssetKind": "All",
+      "AssetMode": "All",
+      "AssetRole": "Primary",
+      "AssetMergeBehavior": "PreferTarget",
+      "AssetMergeSource": "",
+      "RelatedAsset": "",
+      "AssetTraitName": "",
+      "AssetTraitValue": "",
+      "CopyToOutputDirectory": "Never",
+      "CopyToPublishDirectory": "PreserveNewest",
+      "OriginalItemSpec": "wwwroot\\uploads\\visitors\\06dc842afd6c452abe8932c21c86dabb.jpg"
     }
   ]
 }

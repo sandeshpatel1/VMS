@@ -14,34 +14,29 @@ public class HomeController : AppController
 
     public async Task<IActionResult> Index()
     {
-        var now = DateTime.Now;
-        var today = now.Date;
-        var tomorrow = today.AddDays(1);
+        var sid = SocietyId;
+        var nowUtc = DateTime.UtcNow;
+        var todayStart = Tz.ToUtc(Tz.Today);
+        var tomorrow = todayStart.AddDays(1);
 
-        IQueryable<Visitor> visits = Db.Visitors;
-        IQueryable<PreApproval> pre = Db.PreApprovals;
-        IQueryable<Delivery> deliveries = Db.Deliveries;
-        if (IsResident)
-        {
-            var rid = User.ResidentId() ?? -1;
-            visits = visits.Where(v => v.ResidentId == rid);
-            pre = pre.Where(p => p.ResidentId == rid);
-            deliveries = deliveries.Where(d => d.ResidentId == rid);
-        }
+        ViewBag.NoWings = IsWatchman && (await MyWingIdsAsync()).Count == 0;
+        var visits = await VisitsAsync();
+        var deliveries = await DeliveriesAsync();
 
         var vm = new DashboardVM
         {
-            Inside = await visits.CountAsync(v => v.Status == VisitStatus.CheckedIn),
-            TodayCount = await visits.CountAsync(v => v.CreatedAt >= today && v.CreatedAt < tomorrow),
-            Pending = await visits.CountAsync(v => v.Status == VisitStatus.Pending),
-            ActivePre = await pre.CountAsync(p => p.Status == "Active" && p.ValidTill >= now),
-            Uncollected = await deliveries.CountAsync(d => d.CollectedAt == null),
-            OpenEmergencies = await Db.Emergencies.CountAsync(e => !e.IsResolved),
-            PendingList = await visits.Include(v => v.Resident).Where(v => v.Status == VisitStatus.Pending)
-                .OrderBy(v => v.CreatedAt).Take(5).ToListAsync(),
-            InsideList = await visits.Include(v => v.Resident).Where(v => v.Status == VisitStatus.CheckedIn)
-                .OrderByDescending(v => v.InTime).Take(5).ToListAsync()
+            Inside = await visits.CountAsync(v => v.StatusId == VisitStatus.Entered),
+            TodayCount = await visits.CountAsync(v => v.SubmittedAtUtc >= todayStart && v.SubmittedAtUtc < tomorrow),
+            Pending = await visits.CountAsync(v => v.StatusId == VisitStatus.Pending),
+            ActivePre = await visits.CountAsync(v => v.StatusId == VisitStatus.Preapproved && v.ValidUntilUtc >= nowUtc),
+            Uncollected = await deliveries.CountAsync(d => d.ExitAtUtc == null),
+            OpenEmergencies = await Db.EmergencyAlerts.CountAsync(e => e.SocietyId == sid && !e.IsResolved),
+            PendingList = await visits.Where(v => v.StatusId == VisitStatus.Pending)
+                .OrderBy(v => v.SubmittedAtUtc).Take(5).ToListAsync(),
+            InsideList = await visits.Where(v => v.StatusId == VisitStatus.Entered).Include(v => v.GateEntries)
+                .OrderByDescending(v => v.SubmittedAtUtc).Take(5).ToListAsync()
         };
+        await MarkPhotosAsync(vm.PendingList.Concat(vm.InsideList).ToList());
         return View(vm);
     }
 

@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DwaarixVMS.Controllers;
 
+/// <summary>Read-only directory of residents (dwaarix_FlatResidents). Admins add and edit residents under Users and roles.</summary>
 [Authorize(Roles = Roles.Staff)]
 public class ResidentsController : AppController
 {
@@ -13,53 +14,22 @@ public class ResidentsController : AppController
 
     public async Task<IActionResult> Index(string? q)
     {
-        var query = Db.Residents.AsQueryable();
+        var sid = SocietyId;
+        var query = Db.FlatResidents.Include(r => r.Flat).ThenInclude(f => f.Wing).Include(r => r.User)
+            .Where(r => r.Flat.SocietyId == sid);
+        if (User.IsInRole(Roles.Watchman))
+        {
+            var uid = UserId;
+            var wings = await Db.WatchmanWings.Where(w => w.WatchmanUserId == uid).Select(w => w.WingId).ToListAsync();
+            query = query.Where(r => r.Flat.WingId.HasValue && wings.Contains(r.Flat.WingId.Value));
+        }
         if (!string.IsNullOrWhiteSpace(q))
         {
             q = q.Trim();
-            query = query.Where(r => r.FlatNo.Contains(q) || r.FullName.Contains(q) || r.Mobile.Contains(q));
+            query = query.Where(r => r.Flat.FlatNumber.Contains(q) || r.User.FullName.Contains(q) ||
+                                     (r.User.MobileNumber != null && r.User.MobileNumber.Contains(q)));
         }
         ViewBag.Q = q;
-        return View(await query.OrderBy(r => r.FlatNo).ThenBy(r => r.FullName).ToListAsync());
-    }
-
-    [Authorize(Roles = Roles.Admin), HttpGet]
-    public IActionResult Create() => View("Form", new Resident());
-
-    [Authorize(Roles = Roles.Admin), HttpGet]
-    public async Task<IActionResult> Edit(int id)
-    {
-        var r = await Db.Residents.FindAsync(id);
-        return r == null ? NotFound() : View("Form", r);
-    }
-
-    [Authorize(Roles = Roles.Admin), HttpPost]
-    public async Task<IActionResult> Save([Bind("Id,FlatNo,FullName,Mobile,Email,IsActive")] Resident model)
-    {
-        model.FlatNo = (model.FlatNo ?? "").Trim().ToUpper();
-        if (!string.IsNullOrEmpty(model.FlatNo) &&
-            await Db.Residents.AnyAsync(r => r.Id != model.Id && r.FlatNo == model.FlatNo && r.FullName == model.FullName))
-            ModelState.AddModelError(nameof(model.FullName), "This resident is already listed for that flat");
-
-        if (!ModelState.IsValid) return View("Form", model);
-
-        if (model.Id == 0)
-        {
-            Db.Residents.Add(model);
-            FlashOk("Resident added.");
-        }
-        else
-        {
-            var existing = await Db.Residents.FindAsync(model.Id);
-            if (existing == null) return NotFound();
-            existing.FlatNo = model.FlatNo;
-            existing.FullName = model.FullName.Trim();
-            existing.Mobile = model.Mobile;
-            existing.Email = string.IsNullOrWhiteSpace(model.Email) ? null : model.Email.Trim();
-            existing.IsActive = model.IsActive;
-            FlashOk("Resident updated.");
-        }
-        await Db.SaveChangesAsync();
-        return RedirectToAction(nameof(Index));
+        return View(await query.OrderBy(r => r.Flat.FlatNumber).ThenBy(r => r.User.FullName).Take(500).ToListAsync());
     }
 }

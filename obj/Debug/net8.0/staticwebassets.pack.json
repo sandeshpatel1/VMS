@@ -5,6 +5,10 @@
       "PackagePath": "staticwebassets\\css\\site.css"
     },
     {
+      "Id": "F:\\Sandesh\\DwaarixVMS\\DwaarixVMS\\DwaarixVMS\\wwwroot\\js\\dp.js",
+      "PackagePath": "staticwebassets\\js\\dp.js"
+    },
+    {
       "Id": "F:\\Sandesh\\DwaarixVMS\\DwaarixVMS\\DwaarixVMS\\wwwroot\\js\\reports.js",
       "PackagePath": "staticwebassets\\js\\reports.js"
     },
@@ -19,6 +23,10 @@
     {
       "Id": "F:\\Sandesh\\DwaarixVMS\\DwaarixVMS\\DwaarixVMS\\wwwroot\\uploads\\visitors\\.gitkeep",
       "PackagePath": "staticwebassets\\uploads\\visitors\\.gitkeep"
+    },
+    {
+      "Id": "F:\\Sandesh\\DwaarixVMS\\DwaarixVMS\\DwaarixVMS\\wwwroot\\uploads\\visitors\\06dc842afd6c452abe8932c21c86dabb.jpg",
+      "PackagePath": "staticwebassets\\uploads\\visitors\\06dc842afd6c452abe8932c21c86dabb.jpg"
     },
     {
       "Id": "obj\\Debug\\net8.0\\staticwebassets\\msbuild.DwaarixVMS.Microsoft.AspNetCore.StaticWebAssets.props",

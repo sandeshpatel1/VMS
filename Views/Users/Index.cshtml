@@ -1,5 +1,10 @@
 @model List<AppUser>
-@{ ViewData["Title"] = "Users and roles"; }
+@{
+    ViewData["Title"] = "Users and roles";
+    var flatsByUser = (Dictionary<long, string>)ViewBag.FlatsByUser;
+    var me = User.UserId();
+    const string boxStyle = "min-height:2.3rem;padding:0 .8rem;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:inherit";
+}
 <div class="page-head"><h1>Users and roles</h1><a class="btn primary" asp-action="Create">@Html.Icon("plus")Add user</a></div>
 <div class="list">
 @foreach (var u in Model)
@@ -8,12 +13,26 @@
         <div class="avatar" aria-hidden="true">@Ui.Initials(u.FullName)</div>
         <div class="row-main">
             <strong>@u.FullName</strong>
-            <span>@(u.Username + ", " + u.Role + (u.Resident == null ? "" : ", flat " + u.Resident.FlatNo))</span>
+            <span>@(u.UserName + ", " + u.RoleName + (flatsByUser.TryGetValue(u.UserId, out var fl) ? ", flat " + fl : ""))</span>
+            @if (u.IsBlocked && !string.IsNullOrWhiteSpace(u.BlockReason)) { <span>Blocked: @u.BlockReason</span> }
         </div>
         <div class="row-end">
-            <span class="pill @(u.IsActive ? "ok" : "muted")">@(u.IsActive ? "Active" : "Off")</span>
-            <a class="btn ghost sm" asp-action="Edit" asp-route-id="@u.Id">Edit</a>
+            <span class="pill @(u.IsActive && !u.IsBlocked ? "ok" : "muted")">@(u.IsBlocked ? "Blocked" : u.IsActive ? "Active" : "Off")</span>
+            <a class="btn ghost sm" asp-action="Edit" asp-route-id="@u.UserId">Edit</a>
         </div>
+        @if (u.UserId != me)
+        {
+            <div class="row-actions">
+                @if (u.IsBlocked)
+                {
+                    <form asp-action="SetBlock" method="post" data-confirm="Unblock this user?"><input type="hidden" name="id" value="@u.UserId" /><input type="hidden" name="block" value="false" /><button class="btn ok sm" type="submit">Unblock</button></form>
+                }
+                else
+                {
+                    <form asp-action="SetBlock" method="post"><input type="hidden" name="id" value="@u.UserId" /><input type="hidden" name="block" value="true" /><input name="reason" required maxlength="500" placeholder="Reason for blocking" aria-label="Reason for blocking @u.FullName" style="@boxStyle" /><button class="btn danger sm" type="submit">Block</button></form>
+                }
+            </div>
+        }
     </div>
 }
 </div>

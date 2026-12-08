@@ -1,7 +1,7 @@
 @model EmergencyVM
 @{
     ViewData["Title"] = "Emergency";
-    var alerts = (List<Emergency>)ViewBag.Alerts;
+    var alerts = (List<EmergencyAlert>)ViewBag.Alerts;
     var isStaff = User.IsInRole(Roles.Admin) || User.IsInRole(Roles.Watchman);
 }
 <div class="page-head"><div><h1>Emergency</h1><p class="sub">An alert reaches every resident and guard right away. Call the emergency services yourself as well.</p></div></div>
@@ -34,17 +34,17 @@ else
         <div class="row">
             <div class="avatar" style="@(a.IsResolved ? "" : "background:var(--bad-bg);color:var(--bad)")">@Html.Icon("alert")</div>
             <div class="row-main">
-                <strong>@a.Type</strong>
+                <strong>@a.AlertType</strong>
                 <span>@a.Message</span>
-                <span>Raised by @a.RaisedBy.FullName at @Ui.Dt(a.RaisedAt)</span>
+                <span>Raised by @a.RaisedBy.FullName at @Ui.Dt(a.RaisedAtUtc)</span>
             </div>
             <div class="row-end">
-                @if (a.IsResolved) { <span class="pill ok">Resolved</span><span>@Ui.Tm(a.ResolvedAt)</span> }
+                @if (a.IsResolved) { <span class="pill ok">Resolved</span><span>@Ui.Tm(a.ResolvedAtUtc)</span> }
                 else { <span class="pill bad">Active</span> }
             </div>
             @if (isStaff && !a.IsResolved)
             {
-                <div class="row-actions"><form asp-action="Resolve" method="post"><input type="hidden" name="id" value="@a.Id" /><button class="btn ok sm" type="submit">@Html.Icon("check")Mark resolved</button></form></div>
+                <div class="row-actions"><form asp-action="Resolve" method="post"><input type="hidden" name="id" value="@a.EmergencyAlertId" /><button class="btn ok sm" type="submit">@Html.Icon("check")Mark resolved</button></form></div>
             }
         </div>
     }
